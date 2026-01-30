@@ -94,11 +94,35 @@ Format types: `progressive` (up to 720p), `video` (HD with ffmpeg), `audio` (MP3
 
 ## Persistent Player Architecture
 
-The player uses a shared context (`PlayerContext`) that manages:
+### Single Video Element Design
+
+The player uses ONE video element in `PersistentPlayer.jsx` that persists across all pages. Mode switching is CSS-only - the video element is never unmounted.
+
+**Player Modes:**
+- `mini` - Video hidden off-screen (audio continues), mini bar controls visible at bottom
+- `full` - Video visible in normal page flow, part of Watch page content, scrollable
+
+**Why Single Element:**
+- iOS Safari loses autoplay permission when video elements are unmounted
+- With one element, switching between mini and full modes preserves playback
+- No complex sync logic between two video elements
+- Fullscreen exit preserves playback state
+
+**Implementation Details:**
+- PersistentPlayer rendered BEFORE main content in App.jsx
+- In full mode: video wrapped in container with normal flow styling (no fixed positioning)
+- In mini mode: video positioned off-screen with fixed positioning
+- Same video element, different CSS - no remounting on mode switch
+- Fullscreen change handler automatically resumes playback when exiting fullscreen
+
+### Context State
+
+The `PlayerContext` manages:
 - `currentVideo` - Currently playing video
 - `playlist` - Current playlist with videos, currentIndex, originalVideos, shuffledVideos
 - `isPlaying` - Play/pause state
-- `currentTime` - Playback position (synced between mini and full modes)
+- `currentTime` - Playback position
+- `playerMode` - 'mini' or 'full' (controls video CSS positioning)
 
 **Playlist Structure:**
 ```javascript
@@ -118,15 +142,27 @@ The player uses a shared context (`PlayerContext`) that manages:
 - `playNext()` / `playPrevious()` - Navigate playlist
 - `setRepeat(enabled)` - Toggle repeat mode (single video loop)
 - `setRandom(enabled)` - Toggle shuffle mode (preserves shuffle order)
+- `setPlayerMode(mode)` - Switch between 'mini' and 'full' modes
 
 **Random/Repeat Priority:**
 - Repeat has priority over random
 - Random shuffle is created once and persists until disabled
 - Toggling repeat while random is on preserves the shuffled order
 
+### Component Roles
+
+- **App.jsx** - Renders PersistentPlayer before main content
+- **PersistentPlayer.jsx** - Single video element with CSS-based mode switching + mini bar controls
+- **Watch.jsx** - Shell component that sets mode to 'full' on mount, renders info/controls below video
+- **PlayerContext.jsx** - State management for player mode, video, playlist
+
 ## Mobile Considerations
 
 - Video sources use relative URLs (`/storage/...`) for Vite proxy compatibility
 - iOS requires `playsInline`, `webkit-playsinline` attributes for inline playback
-- iOS autoplay restrictions: URL changes reset user interaction context
+- Single video element architecture fixes iOS autoplay issues on mode switching
+- Fullscreen exit handler attempts to preserve playback (works on Android, limited on iOS Safari)
+- **iOS Limitation**: Safari may block automatic resume after fullscreen exit due to autoplay policy
+  - User can manually tap play button to resume playback
+- Video in full mode is part of normal page flow (scrollable, not fixed overlay)
 - For mobile testing: run with `npm run dev -- --host` and access via computer's IP

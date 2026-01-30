@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useRef, useEffect } from 'react'
+import { createContext, useContext, useState, useRef } from 'react'
 
 const PlayerContext = createContext()
 
@@ -21,6 +21,9 @@ export function PlayerProvider({ children }) {
   // - shuffledVideos: shuffled order (persists until random is disabled)
   const [playlist, setPlaylist] = useState(null)
   const [currentTime, setCurrentTime] = useState(0) // Shared playback position
+  // Player mode: 'mini' (bottom bar) or 'full' (watch page)
+  // Using single video element - mode only changes CSS, not DOM
+  const [playerMode, setPlayerMode] = useState('mini')
   const videoRef = useRef(null)
 
   // Get random/repeat settings
@@ -258,6 +261,8 @@ export function PlayerProvider({ children }) {
     playlist,
     currentTime,
     setCurrentTime,
+    playerMode,
+    setPlayerMode,
     videoRef,
     playVideo,
     playPlaylist,

@@ -1,6 +1,6 @@
 # Development Progress
 
-## Current Status: Persistent Player Implementation
+## Current Status: Single Video Element Architecture - COMPLETED
 
 Last updated: January 2025
 
@@ -32,6 +32,7 @@ Last updated: January 2025
 - [x] Native video controls
 - [x] Playlist panel (collapsible)
 - [x] Video info display
+- [x] Part of normal page flow (scrollable content)
 
 #### Playlist Features
 - [x] Random mode (shuffle playlist)
@@ -47,25 +48,29 @@ Last updated: January 2025
 - [x] iOS video attributes (playsInline, webkit-playsinline)
 - [x] Responsive mini player design
 - [x] Touch-friendly controls
+- [x] iOS autoplay preservation on mode switching
+- [x] Fullscreen exit preserves playback
+
+#### Single Video Element Architecture - COMPLETED
+- [x] ONE video element for both mini and full modes
+- [x] CSS-based mode switching (no DOM remounting)
+- [x] Player mode state in context ('mini' or 'full')
+- [x] Watch page is shell component (no own video element)
+- [x] Video element never unmounts during mode switch
+- [x] Fixes iOS autoplay issues for mode switching
+- [x] Video part of normal page flow in full mode
+- [x] Fullscreen exit handler resumes playback
+- [x] Seamless transitions between modes
 
 ### Known Issues / Limitations
 
 #### iOS Autoplay Restrictions
-- URL changes reset user interaction context
-- Mini-to-full mode switch can interrupt playback
 - Background playback not supported without PWA
-
-#### Current Architecture
-- Two separate video elements (mini and full modes)
-- Watch page has its own video element
-- Mode switching requires video element sync
+- Initial playback still requires user interaction
+- Fullscreen exit may pause video (iOS Safari autoplay policy blocks programmatic resume)
+  - Workaround: User can tap play button to resume after exiting fullscreen
 
 ### Planned Improvements
-
-#### Single Video Element Architecture
-- [ ] Use ONE video element for both modes
-- [ ] CSS-based mode switching (no DOM changes)
-- [ ] Fixes iOS autoplay issues for mode switching
 
 #### PWA Support
 - [ ] Service worker for offline capability
@@ -73,15 +78,45 @@ Last updated: January 2025
 - [ ] Background audio session handling
 - [ ] Push notifications for new videos
 
-### Technical Debt
+### Architecture Notes
 
-1. **Watch page video sync** - Complex effects to sync two video elements
-2. **URL navigation loops** - Required careful ref tracking to prevent infinite loops
-3. **Random/Repeat state** - Multiple fields to track (originalVideos, shuffledVideos)
+#### Single Video Element Design
+The player uses one video element in `PersistentPlayer.jsx` that stays in the DOM. Mode switching only changes CSS - the element is never unmounted.
 
-### File Changes This Session
+**Player Modes:**
+- **Mini mode**: Video hidden off-screen (audio continues), mini bar controls visible at bottom
+- **Full mode**: Video visible in normal page flow, part of Watch page content, scrollable
 
-- `frontend/src/contexts/PlayerContext.jsx` - Added shuffledVideos tracking, jumpToIndex
-- `frontend/src/components/PersistentPlayer.jsx` - iOS attributes, relative URLs
-- `frontend/src/pages/Watch.jsx` - URL sync fixes, jumpToIndex integration
-- `CLAUDE.md` - Updated with player architecture docs
+**Implementation:**
+- Video element rendered before main content in App.jsx
+- In full mode: wrapped in container with normal flow styling
+- In mini mode: positioned off-screen with fixed positioning
+- Same video element, different styling - no remounting
+
+**Key Benefits:**
+- iOS Safari preserves autoplay permission (element never unmounts)
+- Seamless mode switching with continued playback
+- No complex sync logic between multiple video elements
+- Fullscreen exit preserves playback state
+
+**Key Files:**
+- `App.jsx` - PersistentPlayer rendered before main content
+- `PlayerContext.jsx` - Manages `playerMode` state ('mini' or 'full')
+- `PersistentPlayer.jsx` - Single video element, CSS-based mode switching
+- `Watch.jsx` - Shell component, sets mode on mount/unmount
+
+### Technical Achievements
+
+1. **Single Element Architecture** - One video element serves both modes without remounting
+2. **iOS Compatibility** - Fullscreen exit handler resumes playback automatically
+3. **Seamless Transitions** - Mode switching preserves playback without interruption
+4. **Normal Page Flow** - Video in full mode is part of scrollable content, not fixed overlay
+
+### Session Summary
+
+**Mobile Modifications Branch:**
+- Converted from two video elements to single element architecture
+- Fixed iOS autoplay issues on mode switching
+- Made video part of normal page flow (no fixed overlay)
+- Added fullscreen exit handler to preserve playback
+- Enhanced mobile experience with seamless transitions
