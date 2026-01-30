@@ -23,11 +23,8 @@ export default function Watch() {
     jumpToIndex,
     currentVideo: contextVideo,
     playlist: contextPlaylist,
-    isPlaying: contextIsPlaying,
-    setIsPlaying: setContextIsPlaying,
     currentTime: contextCurrentTime,
-    setCurrentTime: setContextCurrentTime,
-    handleVideoEnd,
+    setPlayerMode,
     playNext,
     playPrevious,
     setRepeat,
@@ -35,8 +32,6 @@ export default function Watch() {
     getRepeat,
     getRandom
   } = usePlayer()
-
-  const videoRef = useRef(null)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -47,6 +42,14 @@ export default function Watch() {
 
   // Track current URL id to detect when URL changes vs when context changes
   const currentUrlId = useRef(id)
+
+  // Set player mode to 'full' when Watch page mounts, 'mini' when unmounts
+  useEffect(() => {
+    setPlayerMode('full')
+    return () => {
+      setPlayerMode('mini')
+    }
+  }, [setPlayerMode])
 
   // Sync URL with context video - ONLY when context changes via next/prev buttons
   useEffect(() => {
@@ -69,7 +72,6 @@ export default function Watch() {
   }, [contextVideo?.id, id, playlistId, navigate, loading])
 
   // Load video and start playback in context if needed
-  // NOTE: Only depends on URL changes (id, playlistId), NOT on context changes
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     async function load() {
@@ -87,15 +89,13 @@ export default function Watch() {
             console.error('Failed to record watch:', err)
           }
         }
-        // Keep current play state - don't force playing
         return
       }
 
-      // If same playlist but different video, just jump to it (don't recreate playlist)
+      // If same playlist but different video, just jump to it
       if (hasCorrectPlaylist && contextPlaylist) {
         const videoIndex = contextPlaylist.videos.findIndex(v => v.id === id)
         if (videoIndex !== -1) {
-          // Just jump to this video in the current playlist
           console.log('Jumping to video in current playlist:', contextPlaylist.videos[videoIndex].title)
           jumpToIndex(videoIndex)
 
@@ -126,7 +126,7 @@ export default function Watch() {
           }
         }
 
-        // Load playlist/library and start playback ONLY if we don't have the right playlist
+        // Load playlist/library and start playback
         if (playlistId) {
           const playlistData = await getPlaylist(playlistId)
           const videos = playlistData.videos || []
@@ -173,128 +173,6 @@ export default function Watch() {
   const currentPlaylist = contextPlaylist?.videos ?? []
   const playlist = contextPlaylist ? { name: contextPlaylist.name, id: contextPlaylist.id } : null
 
-
-  // Load saved volume when video changes
-  useEffect(() => {
-    if (videoRef.current) {
-      const savedVolume = localStorage.getItem('playerVolume')
-      if (savedVolume) {
-        videoRef.current.volume = parseFloat(savedVolume)
-      }
-    }
-  }, [video])
-
-  // Sync video time when context resets it (for repeat functionality)
-  const prevContextTime = useRef(contextCurrentTime)
-  useEffect(() => {
-    if (!videoRef.current) return
-
-    // If context time jumped backwards significantly (like reset to 0), sync it
-    if (prevContextTime.current > 1 && contextCurrentTime === 0) {
-      videoRef.current.currentTime = 0
-    }
-
-    prevContextTime.current = contextCurrentTime
-  }, [contextCurrentTime])
-
-  // Sync play/pause state with context - runs whenever context state or video changes
-  useEffect(() => {
-    if (!videoRef.current) return
-
-    const videoEl = videoRef.current
-
-    // Sync video element state to match context
-    if (contextIsPlaying && videoEl.paused && videoEl.readyState >= 2) {
-      console.log('Watch page: syncing to play')
-      videoEl.play().catch(err => {
-        if (err.name === 'NotAllowedError') {
-          console.log('Autoplay blocked')
-          setContextIsPlaying(false)
-        }
-      })
-    } else if (!contextIsPlaying && !videoEl.paused) {
-      console.log('Watch page: syncing to pause')
-      videoEl.pause()
-    }
-  }, [contextIsPlaying, setContextIsPlaying, video?.id])
-
-  // Update context time as video plays
-  function handleTimeUpdate() {
-    if (videoRef.current) {
-      setContextCurrentTime(videoRef.current.currentTime)
-    }
-  }
-
-  // Handle video end
-  function onVideoEnd() {
-    handleVideoEnd()
-  }
-
-  // Handle when video can play - sync volume, time, and play state
-  function handleCanPlay() {
-    if (!videoRef.current) return
-
-    const videoEl = videoRef.current
-
-    // Load saved volume
-    const savedVolume = localStorage.getItem('playerVolume')
-    if (savedVolume) {
-      videoEl.volume = parseFloat(savedVolume)
-    }
-
-    // Sync to context time if available
-    if (contextCurrentTime > 0 && Math.abs(videoEl.currentTime - contextCurrentTime) > 1) {
-      videoEl.currentTime = contextCurrentTime
-    }
-
-    // Sync play state when video is ready
-    if (contextIsPlaying && videoEl.paused) {
-      console.log('Watch page: auto-playing from handleCanPlay')
-      videoEl.play().catch(err => {
-        if (err.name === 'NotAllowedError') {
-          console.log('Autoplay blocked')
-          setContextIsPlaying(false)
-        }
-      })
-    }
-  }
-
-  // Auto fullscreen on landscape orientation (mobile) - disabled to prevent conflicts
-  // This was interfering with native fullscreen controls
-  // useEffect(() => {
-  //   const videoElement = videoRef.current
-  //   if (!videoElement) return
-
-  //   const handleOrientationChange = () => {
-  //     // Check if device is in landscape mode
-  //     const isLandscape = window.screen.orientation?.type?.includes('landscape') ||
-  //                         window.innerWidth > window.innerHeight
-
-  //     if (isLandscape && !document.fullscreenElement) {
-  //       // Enter fullscreen
-  //       videoElement.requestFullscreen?.() ||
-  //       videoElement.webkitRequestFullscreen?.() ||
-  //       videoElement.mozRequestFullScreen?.() ||
-  //       videoElement.msRequestFullscreen?.()
-  //     } else if (!isLandscape && document.fullscreenElement === videoElement) {
-  //       // Exit fullscreen when returning to portrait
-  //       document.exitFullscreen?.() ||
-  //       document.webkitExitFullscreen?.() ||
-  //       document.mozCancelFullScreen?.() ||
-  //       document.msExitFullscreen?.()
-  //     }
-  //   }
-
-  //   // Listen for orientation changes
-  //   window.screen.orientation?.addEventListener('change', handleOrientationChange)
-  //   window.addEventListener('resize', handleOrientationChange)
-
-  //   return () => {
-  //     window.screen.orientation?.removeEventListener('change', handleOrientationChange)
-  //     window.removeEventListener('resize', handleOrientationChange)
-  //   }
-  // }, [])
-
   if (loading) {
     return <p className="text-gray-400">Loading...</p>
   }
@@ -327,6 +205,7 @@ export default function Watch() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
+      {/* Navigation */}
       <div className="flex items-center gap-3">
         {playlistId && playlist ? (
           <>
@@ -345,49 +224,13 @@ export default function Watch() {
         )}
       </div>
 
-      {/* Video player */}
-      <div className="bg-black rounded-lg overflow-hidden" style={{ aspectRatio: '16/9' }}>
-        {video && (
-          <video
-            key={video.id}
-            ref={videoRef}
-            className="w-full h-full"
-            controls
-            playsInline
-            webkit-playsinline="true"
-            x5-playsinline="true"
-            preload="auto"
-            poster={video.thumbnail_url}
-            controlsList="nodownload"
-            onCanPlay={handleCanPlay}
-            onTimeUpdate={handleTimeUpdate}
-            onEnded={onVideoEnd}
-            onPlay={() => setContextIsPlaying(true)}
-            onPause={() => setContextIsPlaying(false)}
-            onError={(e) => {
-              console.error('Video error:', e)
-              if (videoRef.current) {
-                console.log('Video readyState:', videoRef.current.readyState)
-                console.log('Video networkState:', videoRef.current.networkState)
-                console.log('Video error:', videoRef.current.error)
-              }
-            }}
-            onLoadStart={() => console.log('Video load started')}
-            onLoadedData={() => console.log('Video data loaded')}
-            onLoadedMetadata={() => console.log('Video metadata loaded')}
-          >
-            <source src={`/storage/${video.storage_path}`} type="video/mp4" />
-            Your browser does not support the video tag.
-          </video>
-        )}
-      </div>
-
       {/* Current Video Info */}
       <div className="bg-gray-800 rounded-lg p-4">
         <h1 className="text-xl font-bold">{video.title}</h1>
         <div className="flex gap-4 mt-2 text-gray-400 text-sm">
           {video.resolution && <span>{video.resolution}</span>}
           <span>{formatDuration(video.duration_seconds)}</span>
+          <span>{formatDuration(Math.floor(contextCurrentTime))} elapsed</span>
         </div>
       </div>
 
@@ -413,7 +256,7 @@ export default function Watch() {
                 ? 'bg-purple-600 hover:bg-purple-700 text-white'
                 : 'bg-gray-700 hover:bg-gray-600 text-gray-300'
             }`}
-            title={localRandom ? 'Random mode enabled - will play random video after this one' : 'Random mode disabled'}
+            title={localRandom ? 'Random mode enabled' : 'Random mode disabled'}
           >
             🎲 Random
           </button>
@@ -429,7 +272,7 @@ export default function Watch() {
                 ? 'bg-blue-600 hover:bg-blue-700 text-white'
                 : 'bg-gray-700 hover:bg-gray-600 text-gray-300'
             }`}
-            title={localRepeat ? 'Repeat enabled - will replay this video' : 'Repeat disabled'}
+            title={localRepeat ? 'Repeat enabled' : 'Repeat disabled'}
           >
             🔁 Repeat
           </button>

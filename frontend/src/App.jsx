@@ -165,6 +165,12 @@ function App() {
         <PlayerProvider>
           <div className="min-h-screen bg-gray-900 text-white">
             <AppHeader />
+
+            {/* Video player - rendered before main content so it's part of page flow in full mode */}
+            <ProtectedRoute>
+              <PersistentPlayer />
+            </ProtectedRoute>
+
             <main className="container mx-auto p-4 pb-24">
               <Routes>
                 <Route path="/login" element={<Login />} />
@@ -220,12 +226,9 @@ function App() {
               </Routes>
             </main>
 
-            {/* Persistent Components - shown across all pages when authenticated */}
+            {/* Downloads sidebar */}
             <ProtectedRoute>
-              <>
-                <PersistentPlayer />
-                <DownloadsSidebar />
-              </>
+              <DownloadsSidebar />
             </ProtectedRoute>
           </div>
         </PlayerProvider>

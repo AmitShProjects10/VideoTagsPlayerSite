@@ -34,7 +34,9 @@ A self-hosted multi-user application for downloading YouTube videos and building
 
 ### Persistent Video Player
 - **Mini Player**: Floating bar at bottom, persists across all pages
-- **Full Player**: Dedicated watch page with expanded controls
+- **Full Player**: Dedicated watch page with expanded controls, part of normal page flow
+- **Single Video Element**: One video element for both modes - never unmounts, seamless transitions
+- **iOS Compatible**: Mode switching preserves playback, fullscreen exit resumes playback
 - **Seamless Mode Switching**: Time and play state preserved between modes
 - Previous/Next video navigation with circular playlist (infinite loop)
 - Random mode - shuffles playlist and maintains order during playback
@@ -45,6 +47,7 @@ A self-hosted multi-user application for downloading YouTube videos and building
 - Flow controls with visual feedback (blue for repeat, purple for random)
 - Settings persist across sessions (localStorage)
 - Collapsible playlist view on watch page
+- Scrollable content in full mode (no fixed overlays)
 
 ### Search & Discovery
 - Search videos by title (live search)
